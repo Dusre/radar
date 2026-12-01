@@ -308,8 +308,10 @@ export function setRadarOpacity(value) {
 
 /**
  * Rewrites a radar layer's WMS params in place for the given time (null = live).
- * Historical frames never change, so they get no cache-buster and can be served
- * from the browser cache. Live frames get one so a refresh fetches fresh tiles.
+ * Frames with an explicit time never change, so they need no cache-buster and can be
+ * served from the browser cache. Only when no time is known at all (the server's
+ * time list could not be loaded) is the time left out, which makes the server use its
+ * default (the latest frame); then a cache-buster makes a refresh fetch fresh tiles.
  */
 function applyRadarParams(layer, time) {
     const p = layer.wmsParams;
@@ -342,7 +344,9 @@ function commitRadarFrame(incoming, token) {
 }
 
 export function updateRadarLayer() {
-    const time = getHistoricalRadarTime();
+    // Live view (step 0) asks for the latest frame by time, so the server never has to
+    // fall back to its default time (which it flags with a "Default value used" warning)
+    const time = getHistoricalRadarTime() || latestRadarTime();
     const token = ++radarToken;
 
     clearTimeout(radarSettleTimer);
@@ -384,6 +388,12 @@ export function getRadarTimeForStep(step) {
     time.setSeconds(0);
     time.setMilliseconds(0);
     return time;
+}
+
+// Latest radar frame the server reported, or null when unknown (generated fallback times
+// may not exist yet, so they are not used for the live view)
+function latestRadarTime() {
+    return state.radarTimesFromServer ? state.availableRadarTimes[0] || null : null;
 }
 
 function getHistoricalRadarTime() {

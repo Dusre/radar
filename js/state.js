@@ -7,7 +7,8 @@ export const state = {
     isAnimating: false,
     animationInterval: null,
     refreshInterval: null,
-    availableRadarTimes: []
+    availableRadarTimes: [],
+    radarTimesFromServer: false // false while using generated fallback times
 };
 
 export const layers = {

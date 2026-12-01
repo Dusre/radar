@@ -292,6 +292,7 @@ export async function fetchAvailableRadarTimes() {
 
             if (times && times.length) {
                 state.availableRadarTimes = times;
+                state.radarTimesFromServer = true;
                 return;
             }
         }
@@ -308,6 +309,7 @@ function generateFallbackRadarTimes() {
     const now = new Date();
     const roundedNow = new Date(Math.floor(now.getTime() / stepMs) * stepMs);
     state.availableRadarTimes = buildRadarTimes(roundedNow, stepMs);
+    state.radarTimesFromServer = false; // generated times may not exist on the server yet
 }
 
 // ---------------------------------------------------------------------------

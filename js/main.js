@@ -217,8 +217,7 @@ async function initialize() {
     initializeForecast();
 
     // Fetch initial data
-    await fetchAvailableRadarTimes();
-    await refreshAll();
+    await refreshAll(); // also loads the available radar times
 
     updateTimeDisplay();
 

@@ -1,6 +1,6 @@
 import { CONFIG } from './config.js';
 import { state } from './state.js';
-import { fetchLightningData } from './data-fetchers.js';
+import { fetchLightningData, fetchAvailableRadarTimes } from './data-fetchers.js';
 import {
     updateLightning,
     updateTemperatureLayer,
@@ -31,6 +31,7 @@ export async function refreshAll() {
     try {
         // Radar first: it must not wait for (or be broken by) the station data layers
         try {
+            await fetchAvailableRadarTimes(); // so the live view requests the newest frame; never throws
             updateRadarLayer();
         } catch (error) {
             console.error('Radar update failed:', error);
