@@ -148,7 +148,7 @@ function setupEventListeners() {
         document.getElementById('history-slider').value = CONFIG.MAX_HISTORY_STEPS;
         updateTimeDisplay();
 
-        await refreshAll();
+        await refreshAll({ force: true });
         startAutoRefresh();
 
         button.disabled = false;

@@ -17,6 +17,20 @@ import {
 
 let isRefreshing = false;
 
+// Time of the live radar frame that was last drawn. Redrawing the WMS layer re-requests
+// every tile, so it is skipped while the newest frame is unchanged (saves API quota).
+let lastDrawnRadarKey = null;
+
+function drawLiveRadarIfNeeded(force) {
+    const latest = state.radarTimesFromServer ? state.availableRadarTimes[0] : null;
+    // Without a server time the layer relies on a cache-buster, so it must always redraw
+    const key = latest ? latest.toISOString() : null;
+    if (force || !key || key !== lastDrawnRadarKey) {
+        updateRadarLayer();
+        lastDrawnRadarKey = key;
+    }
+}
+
 const isLightningOn = () => document.getElementById('lightning-toggle').checked;
 
 // Lightning data is only fetched while the layer is visible
@@ -25,7 +39,8 @@ export async function refreshLightning() {
     updateLightning();
 }
 
-export async function refreshAll() {
+// force: redraw the radar even if the newest frame is unchanged (manual refresh)
+export async function refreshAll({ force = false } = {}) {
     if (state.isAnimating || isRefreshing) return;
     isRefreshing = true;
 
@@ -33,7 +48,7 @@ export async function refreshAll() {
         // Radar first: it must not wait for (or be broken by) the station data layers
         try {
             await fetchAvailableRadarTimes(); // so the live view requests the newest frame; never throws
-            updateRadarLayer();
+            drawLiveRadarIfNeeded(force);
             updateTimeDisplay(); // live label shows the newest radar frame time
         } catch (error) {
             console.error('Radar update failed:', error);
