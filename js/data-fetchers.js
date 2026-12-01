@@ -2,13 +2,15 @@ import { fetchWithTimeout } from './utils.js';
 import { state } from './state.js';
 import { CONFIG } from './config.js';
 
+const floorToMinute = () => new Date(Math.floor(Date.now() / 60000) * 60000);
+
 export async function fetchLightningData() {
     const statusEl = document.getElementById('status');
     try {
         statusEl.textContent = 'Ladataan salamoita...';
         statusEl.className = 'status loading';
         
-        const endTime = new Date();
+        const endTime = floorToMinute();
         const startTime = new Date(endTime.getTime() - 30 * 60 * 1000);
         const url = `https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature&storedquery_id=fmi::observations::lightning::simple&starttime=${startTime.toISOString()}&endtime=${endTime.toISOString()}&bbox=19,59,32,71`;
         
@@ -82,7 +84,7 @@ function parseLightningXML(xmlDoc) {
 
 export async function fetchWeatherParameter(paramName) {
     try {
-        const endTime = new Date();
+        const endTime = floorToMinute();
         const startTime = new Date(endTime.getTime() - 30 * 60 * 1000);
         const url = `https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature&storedquery_id=fmi::observations::weather::timevaluepair&parameters=${paramName}&starttime=${startTime.toISOString()}&endtime=${endTime.toISOString()}&bbox=19,59,32,71`;
         

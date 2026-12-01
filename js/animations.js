@@ -4,35 +4,46 @@ import { updateTimeDisplay } from './ui-updates.js';
 import { updateRadarLayer, getRadarTileUrls } from './layers.js';
 import { stopAutoRefresh } from './main.js';
 
+const PRELOAD_CONCURRENCY = 6;
+const PRELOAD_RETRIES = 2;
+
+function loadImage(url, attempt = 0) {
+    return new Promise(resolve => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => {
+            if (attempt < PRELOAD_RETRIES) {
+                // Back off before retrying (likely a 429)
+                setTimeout(() => loadImage(url, attempt + 1).then(resolve), 1500 * 2 ** attempt);
+            } else {
+                resolve(img);
+            }
+        };
+        img.src = url;
+    });
+}
+
 export async function preloadRadarImages() {
     state.preloadedImages.clear();
 
-    // Warm the browser cache with the exact tile URLs the radar layer will
-    // request for each frame. (No crossOrigin: the layer's own <img> tiles
-    // don't use it, and a mismatch can make the browser skip the cache.)
-    const promises = [];
-    for (let step = 0; step <= CONFIG.MAX_HISTORY_STEPS; step++) {
-        const urls = getRadarTileUrls(step);
+    // Warm the browser cache with the exact tile URLs the radar layer will request
+    // for each frame, but only a few at a time so we don't trigger rate limiting.
+    const queue = [];
+    for (let step = CONFIG.MAX_HISTORY_STEPS; step >= 0; step--) {
         const images = [];
         state.preloadedImages.set(step, images); // keep references alive
-
-        urls.forEach(url => {
-            promises.push(
-                new Promise((resolve) => {
-                    const img = new Image();
-                    img.onload = resolve;
-                    img.onerror = () => {
-                        console.warn(`Failed to preload radar tile for step ${step}`);
-                        resolve();
-                    };
-                    img.src = url;
-                    images.push(img);
-                })
-            );
-        });
+        getRadarTileUrls(step).forEach(url => queue.push({ url, images }));
     }
 
-    await Promise.all(promises);
+    async function worker() {
+        while (queue.length) {
+            if (!state.isAnimating) { queue.length = 0; return; } // user stopped
+            const job = queue.shift();
+            job.images.push(await loadImage(job.url));
+        }
+    }
+
+    await Promise.all(Array.from({ length: PRELOAD_CONCURRENCY }, worker));
 }
 
 export async function startAnimation() {
@@ -52,6 +63,7 @@ export async function startAnimation() {
     status.className = 'status loading';
 
     await preloadRadarImages();
+    if (!state.isAnimating) return; // stopped during preload
 
     status.textContent = 'Animaatio käynnissä';
     status.className = 'status success';

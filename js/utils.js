@@ -116,18 +116,63 @@ export function degreesToCardinal(deg) {
     return dirs[index];
 }
 
-export async function fetchWithTimeout(url, timeout = 10000) {
+const responseCache = new Map(); // url -> { time, promise }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+async function fetchOnce(url, timeout) {
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), timeout);
-    
     try {
-        const response = await fetch(url, {
-            signal: controller.signal
-        });
+        return await fetch(url, { signal: controller.signal });
+    } finally {
         clearTimeout(id);
-        return response;
-    } catch (error) {
-        clearTimeout(id);
-        throw error;
     }
+}
+
+// Retries on 429/503 (honouring Retry-After) and on network errors. A 429 from a
+// server that omits CORS headers shows up in the browser as a network error, so
+// those are retried too.
+async function fetchWithRetry(url, timeout, retries) {
+    for (let attempt = 0; ; attempt++) {
+        let res = null, err = null;
+        try { res = await fetchOnce(url, timeout); } catch (e) { err = e; }
+
+        const retryable = err || res.status === 429 || res.status === 503;
+        if (!retryable || attempt >= retries) {
+            if (err) throw err;
+            return res;
+        }
+        const retryAfter = res ? Number(res.headers.get('Retry-After')) : 0;
+        const delay = retryAfter > 0
+            ? Math.min(retryAfter, 60) * 1000
+            : Math.min(2000 * 2 ** attempt, 15000) + Math.random() * 500;
+        await sleep(delay);
+    }
+}
+
+// Same interface as before (returns a Response), but identical requests made within
+// `ttl` ms share one network call, and 429s are retried with backoff.
+export async function fetchWithTimeout(url, timeout = 10000, ttl = 45000) {
+    const now = Date.now();
+    let entry = responseCache.get(url);
+
+    if (!entry || now - entry.time >= ttl) {
+        const promise = fetchWithRetry(url, timeout, 2).then(async res => ({
+            status: res.status,
+            text: await res.text()
+        }));
+        entry = { time: now, promise };
+        responseCache.set(url, entry);
+        promise.then(r => { if (r.status >= 400) responseCache.delete(url); },
+                     () => responseCache.delete(url));
+
+        if (responseCache.size > 50) {
+            for (const [k, v] of responseCache) {
+                if (now - v.time >= ttl) responseCache.delete(k);
+            }
+        }
+    }
+
+    const { status, text } = await entry.promise;
+    return new Response(text, { status });
 }

@@ -52,8 +52,9 @@ export function createRadarLayer(opacity = 0.7) {
         opacity,
         zIndex: 10,
         attribution: 'Säätutka © FMI',
-        keepBuffer: 2,
-        updateWhenIdle: false,
+        keepBuffer: 1,
+        tileSize: 512,
+        updateWhenIdle: true,
         updateWhenZooming: false
     });
 }

@@ -144,7 +144,7 @@ function loadSettings() {
 
 function setupEventListeners() {
     // Redrawing the WMS layer on every slider tick is wasteful; wait for the drag to settle
-    const debouncedRadarUpdate = debounce(updateRadarLayer, 150);
+    const debouncedRadarUpdate = debounce(updateRadarLayer, 300);
 
     // Toggle configurations
     const toggleConfigs = [
@@ -315,7 +315,7 @@ async function initialize() {
 
     // Setup periodic updates
     setInterval(updateCountdownDisplay, 1000);
-    setInterval(fetchAvailableRadarTimes, 10 * 60 * 1000);
+    setInterval(() => { if (!document.hidden) fetchAvailableRadarTimes(); }, 10 * 60 * 1000);
 
     setupVisibilityHandling();
 
