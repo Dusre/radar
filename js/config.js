@@ -5,7 +5,13 @@ export const CONFIG = {
     // regardless of the viewer's own time zone
     TIME_ZONE: 'Europe/Helsinki',
     MAX_STRIKE_AGE_MINUTES: 15,
+    // Fallback refresh period, used only when radar times are not known
     REFRESH_INTERVAL_MS: 5 * 60 * 1000,
+    // Auto-refresh is synced to the radar: next update = newest radar time + step + this delay
+    // (gives FMI time to publish the new frame)
+    RADAR_UPDATE_DELAY_MS: 30 * 1000,
+    // If the expected frame has not appeared yet, check again after this long
+    RADAR_RETRY_MS: 60 * 1000,
     HISTORY_STEP_MINUTES: 5,
     MAX_HISTORY_STEPS: 12,
     ANIMATION_INTERVAL_MS: 1000,

@@ -50,7 +50,9 @@ export async function refreshAll() {
         });
 
         updateLightning();
-        state.nextRefreshTimestamp = Date.now() + CONFIG.REFRESH_INTERVAL_MS;
+
+        // Radar times are fresh now: re-aim the timer if auto-refresh is running
+        if (state.refreshInterval) scheduleNextRefresh();
 
         const statusEl = document.getElementById('status');
         if (statusEl.textContent.includes('Ladataan')) {
@@ -64,16 +66,46 @@ export async function refreshAll() {
     }
 }
 
-export function startAutoRefresh() {
-    if (state.refreshInterval) return;
+// When should the next refresh happen? The radar publishes a new frame every step
+// (5 min), so aim just after the next expected frame instead of "5 min from now".
+function computeNextRefreshDelay() {
+    const now = Date.now();
+    const stepMs = CONFIG.HISTORY_STEP_MINUTES * 60 * 1000;
+    const times = state.availableRadarTimes;
 
-    state.refreshInterval = setInterval(refreshAll, CONFIG.REFRESH_INTERVAL_MS);
-    state.nextRefreshTimestamp = Date.now() + CONFIG.REFRESH_INTERVAL_MS;
+    if (state.radarTimesFromServer && times.length) {
+        const latest = times[0].getTime();
+        const step = times.length > 1 && times[0] - times[1] > 0 ? times[0] - times[1] : stepMs;
+        const target = latest + step + CONFIG.RADAR_UPDATE_DELAY_MS;
+        // Expected frame is already overdue (not published yet): poll again soon
+        return target > now + 1000 ? target - now : CONFIG.RADAR_RETRY_MS;
+    }
+
+    // Capabilities unavailable: align to the 5-minute grid rather than drifting
+    return Math.ceil((now + 1000) / stepMs) * stepMs + CONFIG.RADAR_UPDATE_DELAY_MS - now;
+}
+
+// Always (re)computes from the latest data; safe to call repeatedly.
+// state.refreshInterval holds the timeout id and doubles as the "auto-refresh is on" flag.
+function scheduleNextRefresh() {
+    if (state.refreshInterval) clearTimeout(state.refreshInterval);
+
+    const delay = computeNextRefreshDelay();
+    state.nextRefreshTimestamp = Date.now() + delay;
+    state.refreshInterval = setTimeout(async () => {
+        await refreshAll();
+        // refreshAll skips itself while animating/refreshing, so make sure the chain continues
+        if (state.refreshInterval) scheduleNextRefresh();
+    }, delay);
+}
+
+export function startAutoRefresh() {
+    scheduleNextRefresh();
 }
 
 export function stopAutoRefresh() {
     if (state.refreshInterval) {
-        clearInterval(state.refreshInterval);
+        clearTimeout(state.refreshInterval);
         state.refreshInterval = null;
         state.nextRefreshTimestamp = null;
     }
