@@ -10,7 +10,8 @@ import {
     updateHumidityLayer,
     updatePressureLayer,
     updateRadarLayer,
-    setRadarOpacity
+    setRadarOpacity,
+    watchMapForAnimationFrames
 } from './layers.js';
 import {
     startAnimation,
@@ -289,6 +290,7 @@ async function initialize() {
     // Initialize map
     const map = initializeMap();
     setLayersMap(map);
+    watchMapForAnimationFrames();
     setMeasurementMap(map);
     setForecastMap(map);
 

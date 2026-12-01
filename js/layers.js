@@ -383,7 +383,12 @@ let radarFallbackTimer = null;
 
 export function setRadarOpacity(value) {
     radarOpacity = value;
-    if (layers.fmiRadar) layers.fmiRadar.setOpacity(value);
+    if (animShownStep !== null) {
+        // During animation only the current frame layer is visible
+        if (animFrames[animShownStep]) animFrames[animShownStep].setOpacity(value);
+    } else if (layers.fmiRadar) {
+        layers.fmiRadar.setOpacity(value);
+    }
 }
 
 /**
@@ -493,4 +498,124 @@ export function getRadarTimeForStep(step) {
 
 function getHistoricalRadarTime() {
     return getRadarTimeForStep(state.currentHistoryStep);
+}
+
+// ---------------------------------------------------------------------------
+// Animation frames
+//
+// Each history step gets its own radar layer that is loaded ONCE. Playing the
+// animation just switches which layer is visible, so it makes no network
+// requests (previously every frame change redrew one layer, re-requesting all
+// of its tiles every second, which quickly exhausted FMI's rate limit).
+//
+// The frame layers are kept (hidden) after the animation stops so that
+// pressing play again is free, and are thrown away as soon as the map moves or
+// the set of radar times changes.
+// ---------------------------------------------------------------------------
+
+const ANIM_LOAD_CONCURRENCY = 2;   // frame layers loading at the same time
+const ANIM_FRAME_TIMEOUT_MS = 10000;
+
+let animFrames = [];       // index = history step
+let animKey = null;        // identifies the radar times the frames were built for
+let animShownStep = null;  // step currently visible, null when not animating
+let animBuilding = false;
+
+function animationTime(step) {
+    return getRadarTimeForStep(step)
+        || state.availableRadarTimes[0]
+        || new Date(Math.floor(Date.now() / 300000) * 300000);
+}
+
+function animationKey() {
+    const parts = [];
+    for (let step = 0; step <= CONFIG.MAX_HISTORY_STEPS; step++) {
+        parts.push(animationTime(step).toISOString());
+    }
+    return parts.join('|');
+}
+
+export function disposeAnimationFrames() {
+    animFrames.forEach(layer => {
+        if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+    });
+    animFrames = [];
+    animKey = null;
+    animShownStep = null;
+}
+
+function addAndWait(layer) {
+    return new Promise(resolve => {
+        const finish = () => {
+            clearTimeout(timer);
+            layer.off('load', finish);
+            resolve();
+        };
+        const timer = setTimeout(finish, ANIM_FRAME_TIMEOUT_MS);
+        layer.on('load', finish);
+        layer.addTo(map);
+    });
+}
+
+/**
+ * Loads one hidden layer per history step (a couple at a time, so the burst of
+ * tile requests stays small). Resolves true when all frames are ready, false if
+ * cancelled. Reuses existing frames if nothing changed since the last build.
+ */
+export async function buildAnimationFrames(isCancelled, onProgress = () => {}) {
+    if (animBuilding) return false;
+    const key = animationKey();
+    if (animKey === key && animFrames.length === CONFIG.MAX_HISTORY_STEPS + 1) return true;
+
+    disposeAnimationFrames();
+    animBuilding = true;
+
+    try {
+        const steps = [];
+        for (let step = CONFIG.MAX_HISTORY_STEPS; step >= 0; step--) steps.push(step);
+        let next = 0, done = 0;
+
+        const worker = async () => {
+            while (next < steps.length) {
+                if (isCancelled()) return;
+                const step = steps[next++];
+                const layer = createRadarLayer(0);
+                layer.wmsParams.time = animationTime(step).toISOString();
+                animFrames[step] = layer;
+                await addAndWait(layer);
+                onProgress(++done, steps.length);
+            }
+        };
+        await Promise.all(Array.from({ length: ANIM_LOAD_CONCURRENCY }, worker));
+
+        if (isCancelled()) {
+            disposeAnimationFrames();
+            return false;
+        }
+        animKey = key;
+        return true;
+    } finally {
+        animBuilding = false;
+    }
+}
+
+export function showAnimationFrame(step) {
+    if (!animFrames[step]) return;
+    animShownStep = step;
+    if (layers.fmiRadar) layers.fmiRadar.setOpacity(0);
+    animFrames.forEach((layer, i) => layer.setOpacity(i === step ? radarOpacity : 0));
+}
+
+// Hide all frames and bring the normal live/historical radar layer back
+export function hideAnimationFrames() {
+    animShownStep = null;
+    animFrames.forEach(layer => layer.setOpacity(0));
+    if (layers.fmiRadar) layers.fmiRadar.setOpacity(radarOpacity);
+}
+
+// Hidden frames would reload their tiles on every pan/zoom; drop them instead
+export function watchMapForAnimationFrames() {
+    map.on('movestart zoomstart', () => {
+        if (!state.isAnimating && !animBuilding) disposeAnimationFrames();
+    });
 }

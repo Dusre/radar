@@ -46,7 +46,7 @@ export function createRadarLayer(opacity = 0.7) {
         zIndex: 10,
         attribution: 'Säätutka © FMI',
         keepBuffer: 1,
-        tileSize: 512,
+        tileSize: 1024, // bigger tiles = far fewer requests per view (FMI limits: 1000/5 min, 20000/day)
         updateWhenIdle: true,
         updateWhenZooming: false
     });
@@ -75,7 +75,9 @@ export function initializeMap() {
         tms: false
     }).addTo(map);
     
-    layers.fmiRadar = createRadarLayer(0.7).addTo(map);
+    // Not added to the map here: the first refresh (updateRadarLayer in layers.js) loads the
+    // radar, and adding it now would request every tile twice on each page load.
+    layers.fmiRadar = createRadarLayer(0.7);
     
     // Initialize lightning layer with canvas renderer
     const canvasRenderer = new Canvas({ padding: 0.5 });
