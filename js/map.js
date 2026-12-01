@@ -1,13 +1,6 @@
 import { Map as LeafletMap, TileLayer, WMSTileLayer, Canvas, GeoJSON, CircleMarker } from 'leaflet';
 import { layers } from './state.js';
-import { ProjCRS } from './crs.js';
-
-// Define Finnish coordinate system
-const proj4_3067_def = '+proj=utm +zone=35 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs';
-const crs_3067 = new ProjCRS('EPSG:3067', proj4_3067_def, {
-    resolutions: [8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 0.5],
-    origin: [-548576, 8388608]
-});
+import { EPSG3067 } from './crs.js';
 
 // Get saved map position or use defaults
 function getSavedMapPosition() {
@@ -62,7 +55,7 @@ export function createRadarLayer(opacity = 0.7) {
 export function initializeMap() {
     const mapPosition = getSavedMapPosition();
     const map = new LeafletMap('map', {
-        crs: crs_3067,
+        crs: EPSG3067,
         minZoom: 1,
         maxZoom: 8,
         center: mapPosition.center,

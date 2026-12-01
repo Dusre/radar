@@ -1,89 +1,38 @@
-import { Point, LatLng, Bounds } from 'leaflet';
+import { ProjectedCRS, Transformation, Point, LatLng } from 'leaflet';
 
 /**
- * Standalone CRS for Leaflet 2 backed by proj4 (replaces Proj4Leaflet's
- * L.Proj.CRS, which depended on the removed L.Class.extend). It implements
- * the CRS interface Leaflet calls on `map.options.crs` directly, so it does
- * not depend on the internals of Leaflet's own CRS class.
+ * EPSG:3067 (ETRS-TM35FIN) for Leaflet 2.0.0-beta.5+, using the core ProjectedCRS
+ * with proj4js doing the actual projection maths.
+ *
+ * A CRS has only static members, so pass the class itself to the map:
+ *   new LeafletMap('map', { crs: EPSG3067, ... })
+ *
+ * resolutions/origin describe the tile grid (local_tiles and the FMI WMS), not the
+ * projection. Zoom levels between and beyond `resolutions` scale geometrically.
  */
-export class ProjCRS {
-    constructor(code, def, { resolutions, origin = [0, 0], bounds = null } = {}) {
-        this.code = code;
-        this.infinite = !bounds;
-        this.wrapLng = undefined;
-        this.wrapLat = undefined;
-        this._proj = proj4(def);
-        this._scales = resolutions.map(r => 1 / r);
+const proj = proj4('+proj=utm +zone=35 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
 
-        // x' = scale * (x - originX),  y' = scale * (originY - y)
-        const [ox, oy] = origin;
-        this.transformation = {
-            transform: (p, s = 1) => new Point(s * (p.x - ox), s * (oy - p.y)),
-            untransform: (p, s = 1) => new Point(p.x / s + ox, oy - p.y / s)
-        };
+export class EPSG3067 extends ProjectedCRS {
+    static code = 'EPSG:3067';
 
-        this.projection = {
-            bounds,
-            project: ll => {
-                const p = this._proj.forward([ll.lng, ll.lat]);
-                return new Point(p[0], p[1]);
-            },
-            unproject: (pt, unbounded) => {
-                const ll = this._proj.inverse([pt.x, pt.y]);
-                return new LatLng(ll[1], ll[0], unbounded);
-            }
-        };
-    }
+    // No projection bounds are defined, so tell Leaflet the CRS is unbounded
+    // (the old ProjCRS did the same: infinite = !bounds). Without this,
+    // getProjectedBounds() reads the missing `projection.bounds` and throws.
+    static infinite = true;
 
-    project(latlng) { return this.projection.project(latlng); }
-    unproject(point, unbounded) { return this.projection.unproject(point, unbounded); }
+    static resolutions = [8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 0.5];
 
-    latLngToPoint(latlng, zoom) {
-        return this.transformation.transform(this.project(latlng), this.scale(zoom));
-    }
+    // Pixel origin at projected [-548576, 8388608]:  x' = x + 548576,  y' = 8388608 - y
+    static transformation = new Transformation(1, 548576, -1, 8388608);
 
-    pointToLatLng(point, zoom) {
-        return this.unproject(this.transformation.untransform(point, this.scale(zoom)));
-    }
-
-    scale(zoom) {
-        const i = Math.floor(zoom);
-        if (zoom === i) return this._scales[zoom];
-        const s1 = this._scales[i], s2 = this._scales[i + 1];
-        if (s1 === undefined || s2 === undefined) return NaN;
-        return s1 + (s2 - s1) * (zoom - i);
-    }
-
-    zoom(scale) {
-        const s = this._scales;
-        if (scale <= s[0]) return 0;
-        let i = 0;
-        while (i < s.length - 1 && s[i + 1] <= scale) i++;
-        if (i >= s.length - 1) return s.length - 1;
-        return i + (scale - s[i]) / (s[i + 1] - s[i]);
-    }
-
-    getProjectedBounds(zoom) {
-        if (this.infinite) return null;
-        const b = this.projection.bounds, s = this.scale(zoom);
-        return new Bounds(this.transformation.transform(b.min, s), this.transformation.transform(b.max, s));
-    }
-
-    getSize(zoom) {
-        const b = this.projection.bounds;
-        const s = this.scale(zoom);
-        if (!b) return new Point(s, s);
-        return new Point(Math.abs(b.max.x - b.min.x) * s, Math.abs(b.max.y - b.min.y) * s);
-    }
-
-    wrapLatLng(latlng) { return latlng; }
-    wrapLatLngBounds(bounds) { return bounds; }
-
-    distance(a, b) { // haversine, metres
-        const R = 6371008.8, rad = Math.PI / 180;
-        const dLat = (b.lat - a.lat) * rad, dLng = (b.lng - a.lng) * rad;
-        const h = Math.sin(dLat / 2) ** 2 +
-            Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLng / 2) ** 2;
-        return 2 * R * Math.asin(Math.sqrt(h));
-    }
+    static projection = {
+        project({ lat, lng }) {
+            const [x, y] = proj.forward([lng, lat]);
+            return new Point(x, y);
+        },
+        unproject({ x, y }) {
+            const [lng, lat] = proj.inverse([x, y]);
+            return new LatLng(lat, lng);
+        }
+    };
 }

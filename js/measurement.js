@@ -1,5 +1,5 @@
 import { Marker, DivIcon, Polyline, LatLng } from 'leaflet';
-import { state } from './state.js';
+import { EPSG3067 } from './crs.js';
 
 let measurementState = {
     isActive: false,
@@ -17,42 +17,11 @@ export function setMap(mapInstance) {
 }
 
 function calculateDistance(latlng1, latlng2) {
-    // For EPSG:3067 (Finnish coordinate system), we can calculate distance more accurately
-    // Convert to projected coordinates for accurate distance calculation
-    const point1 = map.project(latlng1);
-    const point2 = map.project(latlng2);
-    
-    // Calculate distance in projected coordinates (meters)
-    const dx = point2.x - point1.x;
-    const dy = point2.y - point1.y;
-    const distance = Math.sqrt(dx * dx + dy * dy);
-    
-    // The distance is in projected units, need to convert based on zoom level
-    // For EPSG:3067, the units are already in meters
-    const zoom = map.getZoom();
-    const resolution = getResolution(zoom);
-    const distanceMeters = distance * resolution;
-    
-    return distanceMeters;
-}
-
-function getResolution(zoom) {
-    // Resolutions for EPSG:3067 as defined in map setup
-    const resolutions = [8192, 4096, 2048, 1024, 512, 256, 128, 64, 32, 16, 8, 4, 2, 1, 0.5];
-    const zoomIndex = Math.floor(zoom);
-    
-    if (zoomIndex >= 0 && zoomIndex < resolutions.length) {
-        // Interpolate between zoom levels for fractional zooms
-        const fraction = zoom - zoomIndex;
-        if (fraction > 0 && zoomIndex < resolutions.length - 1) {
-            const res1 = resolutions[zoomIndex];
-            const res2 = resolutions[zoomIndex + 1];
-            return res1 + (res2 - res1) * fraction;
-        }
-        return resolutions[zoomIndex];
-    }
-    
-    return resolutions[resolutions.length - 1];
+    // EPSG:3067 projected coordinates are in metres, so the straight-line distance
+    // between the projected points is the result (independent of the zoom level).
+    const p1 = EPSG3067.projection.project(latlng1);
+    const p2 = EPSG3067.projection.project(latlng2);
+    return Math.hypot(p2.x - p1.x, p2.y - p1.y);
 }
 
 function formatDistance(meters) {
