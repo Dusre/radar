@@ -4,6 +4,32 @@ import { EPSG3067 } from './crs.js';
 import { CONFIG } from './config.js';
 import { formatTime, debounce } from './utils.js';
 
+// Tiles that exist in local_tiles, per zoom level: [minX, maxX, minY, maxY].
+// Requests outside these ranges get a transparent image instead of a 404 from the server.
+const LOCAL_TILE_COVERAGE = {
+    1: [0, 1, 0, 1],
+    2: [0, 3, 0, 3],
+    3: [0, 7, 0, 7],
+    4: [0, 15, 0, 15],
+    5: [0, 29, 0, 29],
+    6: [0, 58, 0, 58],
+    7: [0, 109, 0, 109],
+    8: [0, 250, 74, 217]
+};
+
+// 1x1 transparent GIF as a data URI: the browser makes no network request for it
+const TRANSPARENT_TILE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+class LocalTileLayer extends TileLayer {
+    getTileUrl(coords) {
+        const c = LOCAL_TILE_COVERAGE[coords.z];
+        if (c && (coords.x < c[0] || coords.x > c[1] || coords.y < c[2] || coords.y > c[3])) {
+            return TRANSPARENT_TILE;
+        }
+        return super.getTileUrl(coords);
+    }
+}
+
 // Get saved map position or use defaults
 function getSavedMapPosition() {
     try {
@@ -71,11 +97,11 @@ export function initializeMap() {
     window.addEventListener('pagehide', () => saveMapPosition(map));
     
     // Add base layers
-    layers.localMap = new TileLayer('local_tiles/{z}/{y}/{x}.png', {
+    layers.localMap = new LocalTileLayer('local_tiles/{z}/{y}/{x}.png', {
         attribution: '© Maanmittauslaitos, aineisto CC BY 4.0',
         minZoom: 1,
         maxZoom: 8,
-        errorUrl: '',
+        errorTileUrl: TRANSPARENT_TILE, // tiles missing inside the covered range show nothing instead of a broken image
         tms: false
     }).addTo(map);
     
