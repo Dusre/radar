@@ -11,7 +11,8 @@ import {
     getTemperatureExtreme,
     getPressureBackground,
     getColorForWind,
-    getWindArrowColor
+    getWindArrowColor,
+    escapeHtml
 } from './utils.js';
 import { fetchWeatherParameter, fetchWindData } from './data-fetchers.js';
 import { createRadarLayer } from './map.js';
@@ -85,7 +86,7 @@ export async function updateTemperatureLayer() {
         const popupContent = `
 		<strong>🌡️ Lämpötila-asema</strong><br>
 		<div style="margin-top: 8px;">
-		📍 <strong>${station.stationName}</strong><br>
+		📍 <strong>${escapeHtml(station.stationName)}</strong><br>
 		🌡️ Lämpötila: <strong style="color: #4db8ff;">${station.value.toFixed(1)}°C</strong><br>
 		⏰ Aika: ${formatTime(station.time)}<br>
 		⏱️ Ikä: ${ageMinutes} minuuttia sitten<br>
@@ -166,7 +167,7 @@ export async function updateWindLayer() {
         const popupContent = `
         <strong>🌬️ Tuuli</strong><br>
         <div style="margin-top: 8px;">
-        📍 <strong>${obs.stationName}</strong><br>
+        📍 <strong>${escapeHtml(obs.stationName)}</strong><br>
         💨 Nopeus: <strong style="color: #4db8ff;">${speed.toFixed(1)} m/s</strong><br>
         🧭 Suunta: ${Math.round(direction)}° (${degreesToCardinal(direction)})<br>
         ⏰ Aika: ${formatTime(new Date(obs.time))}<br>
@@ -233,7 +234,7 @@ export async function updateCloudLayer() {
         const ageMinutes = Math.round((Date.now() - station.time.getTime()) / 60000);
         const popupContent = `
 		<strong>Pilvisyys</strong><br>
-		Asema: ${station.stationName}<br>
+		Asema: ${escapeHtml(station.stationName)}<br>
 		Pilvisyys: <strong>${percentage}% (${coverage}/8)</strong><br>
 		Tila: ${cloudInfo.description}<br>
 		Aika: ${formatTime(station.time)}<br>
@@ -288,7 +289,7 @@ export async function updateHumidityLayer() {
         const popupContent = `
         <strong>💧 Ilmankosteus</strong><br>
         <div style="margin-top: 8px;">
-		📍 <strong>${obs.stationName}</strong><br>
+		📍 <strong>${escapeHtml(obs.stationName)}</strong><br>
 		💧 RH: <strong style="color: #4db8ff;">${obs.value.toFixed(0)}%</strong><br>
 		⏰ Aika: ${formatTime(new Date(obs.time))}<br>
 		⏱️ Ikä: ${age} minuuttia sitten
@@ -344,7 +345,7 @@ export async function updatePressureLayer() {
         const popupContent = `
         <strong>🔵 Ilmanpaine</strong><br>
         <div style="margin-top: 8px;">
-		📍 <strong>${obs.stationName}</strong><br>
+		📍 <strong>${escapeHtml(obs.stationName)}</strong><br>
 		🔵 Paine: <strong style="color: #4db8ff;">${obs.value.toFixed(1)} hPa</strong><br>
 		⏰ Aika: ${formatTime(new Date(obs.time))}<br>
 		⏱️ Ikä: ${age} minuuttia sitten

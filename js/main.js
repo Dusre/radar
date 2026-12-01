@@ -56,7 +56,14 @@ async function refreshAll() {
     isRefreshing = true;
 
     try {
-        await Promise.all([
+        // Radar first: it must not wait for (or be broken by) the station data layers
+        try {
+            updateRadarLayer();
+        } catch (error) {
+            console.error('Radar update failed:', error);
+        }
+
+        const results = await Promise.allSettled([
             isLightningOn() && fetchLightningData(),
             updateTemperatureLayer(),
             updateWindLayer(),
@@ -64,9 +71,11 @@ async function refreshAll() {
             updateHumidityLayer(),
             updatePressureLayer()
         ]);
+        results.forEach(r => {
+            if (r.status === 'rejected') console.error('Layer update failed:', r.reason);
+        });
 
         updateLightning();
-        updateRadarLayer();
         state.nextRefreshTimestamp = Date.now() + CONFIG.REFRESH_INTERVAL_MS;
 
         const statusEl = document.getElementById('status');
@@ -97,6 +106,7 @@ export function stopAutoRefresh() {
 }
 
 function loadSettings() {
+    const savedOpacity = parseFloat(localStorage.getItem('radarOpacity'));
     const settings = {
         showLightning: localStorage.getItem('showLightning') === 'true',
         showTemperature: localStorage.getItem('showTemperature') === 'true',
@@ -104,7 +114,7 @@ function loadSettings() {
         showClouds: localStorage.getItem('showClouds') === 'true',
         showHumidity: localStorage.getItem('showHumidity') === 'true',
         showPressure: localStorage.getItem('showPressure') === 'true',
-        radarOpacity: parseFloat(localStorage.getItem('radarOpacity')) || 0.7
+        radarOpacity: Number.isFinite(savedOpacity) ? savedOpacity : 0.7 // 0 is a valid value
     };
 
     document.getElementById('lightning-toggle').checked = settings.showLightning;

@@ -10,6 +10,11 @@ export function debounce(func, wait) {
     };
 }
 
+// Escape text that originates outside the app (station names, server messages) before putting it in HTML
+export function escapeHtml(text) {
+    return String(text).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
 export function formatTime(date) {
     return date.toLocaleTimeString('sv-SE', { 
         hour: '2-digit', 

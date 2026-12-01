@@ -11,8 +11,9 @@ export async function fetchLightningData() {
         statusEl.className = 'status loading';
         
         const endTime = floorToMinute();
-        const startTime = new Date(endTime.getTime() - 30 * 60 * 1000);
-        const url = `https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature&storedquery_id=fmi::observations::lightning::simple&starttime=${startTime.toISOString()}&endtime=${endTime.toISOString()}&bbox=19,59,32,71`;
+        // Only fetch what updateLightning() will actually show
+        const startTime = new Date(endTime.getTime() - CONFIG.MAX_STRIKE_AGE_MINUTES * 60 * 1000);
+        const url = `https://opendata.fmi.fi/wfs?service=WFS&version=2.0.0&request=getFeature&storedquery_id=fmi::observations::lightning::simple&parameters=peak_current&starttime=${startTime.toISOString()}&endtime=${endTime.toISOString()}&bbox=19,59,32,71`;
         
         const response = await fetchWithTimeout(url);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -54,6 +55,10 @@ function parseLightningXML(xmlDoc) {
         try {
             const element = member.querySelector('BsWfsElement');
             if (!element) return;
+
+            // One member per strike and parameter: keep only the peak current so strikes aren't duplicated
+            const paramName = element.querySelector('ParameterName');
+            if (paramName && paramName.textContent.trim() !== 'peak_current') return;
             
             const location = member.querySelector('Location');
             if (!location) return;
@@ -71,7 +76,7 @@ function parseLightningXML(xmlDoc) {
             const timeEl = member.querySelector('Time');
             const timestamp = timeEl ? new Date(timeEl.textContent.trim()).getTime() : Date.now();
             
-            const intensityEl = member.querySelector('ParameterValue > ParameterValue');
+            const intensityEl = member.querySelector('ParameterValue');
             const intensity = intensityEl ? Math.abs(parseFloat(intensityEl.textContent)) : 50;
             
             strikes.push({ lat, lng, timestamp, intensity });

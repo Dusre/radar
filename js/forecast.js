@@ -1,6 +1,6 @@
 import { Popup } from 'leaflet';
 import { fetchPointForecast } from './data-fetchers.js';
-import { getCloudIcon, getWindArrowColor } from './utils.js';
+import { getCloudIcon, getWindArrowColor, escapeHtml } from './utils.js';
 import { CONFIG } from './config.js';
 import { isMeasurementActive, toggleMeasurement } from './measurement.js';
 
@@ -14,7 +14,6 @@ export function setMap(mapInstance) {
 }
 
 const hhmm = d => d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki' });
-const escapeHtml = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 function buildChart(precip) {
     const w = 280, h = 64, labelH = 14;
@@ -203,7 +202,7 @@ async function handleMapClick(e) {
     } catch (error) {
         console.error('Forecast error:', error);
         if (token !== requestToken) return;
-        thisPopup.setContent(`<strong>🔮 Sääennuste</strong><br>Virhe: ${error.message}`);
+        thisPopup.setContent(`<strong>🔮 Sääennuste</strong><br>Virhe: ${escapeHtml(error.message)}`);
     }
 }
 

@@ -10,7 +10,10 @@ import { ProjectedCRS, Transformation, Point, LatLng } from 'leaflet';
  * resolutions/origin describe the tile grid (local_tiles and the FMI WMS), not the
  * projection. Zoom levels between and beyond `resolutions` scale geometrically.
  */
-const proj = proj4('+proj=utm +zone=35 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs');
+// Created on first use rather than at import time, so that main.js can show its
+// "libraries failed to load" message when the global proj4 is missing.
+let proj = null;
+const getProj = () => (proj ??= proj4('+proj=utm +zone=35 +ellps=GRS80 +towgs84=0,0,0,0,0,0,0 +units=m +no_defs'));
 
 export class EPSG3067 extends ProjectedCRS {
     static code = 'EPSG:3067';
@@ -27,11 +30,11 @@ export class EPSG3067 extends ProjectedCRS {
 
     static projection = {
         project({ lat, lng }) {
-            const [x, y] = proj.forward([lng, lat]);
+            const [x, y] = getProj().forward([lng, lat]);
             return new Point(x, y);
         },
         unproject({ x, y }) {
-            const [lng, lat] = proj.inverse([x, y]);
+            const [lng, lat] = getProj().inverse([x, y]);
             return new LatLng(lat, lng);
         }
     };
