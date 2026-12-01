@@ -10,11 +10,5 @@ export const CONFIG = {
     // Copy that folder into your project and point this at it; files are expected to be
     // named <WeatherSymbol3 code>.svg (night variants: code + 100).
     SYMBOL_BASE_URL: 'symbols/',
-    SYMBOL_EXT: '.svg',
-    TIME_FORMAT_OPTIONS: { 
-        hour: '2-digit', 
-        minute: '2-digit', 
-        second: '2-digit', 
-        hour12: false 
-    }
+    SYMBOL_EXT: '.svg'
 };

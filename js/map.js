@@ -2,6 +2,7 @@ import { Map as LeafletMap, TileLayer, WMSTileLayer, Canvas, GeoJSON, CircleMark
 import { layers } from './state.js';
 import { EPSG3067 } from './crs.js';
 import { CONFIG } from './config.js';
+import { formatTime } from './utils.js';
 
 // Get saved map position or use defaults
 function getSavedMapPosition() {
@@ -105,12 +106,7 @@ export function initializeMap() {
             const ageMinutes = Math.round((Date.now() - props.timestamp) / 60000);
             const popupContent = `
                 <strong>Salama</strong><br>
-                Aika: ${new Date(props.timestamp).toLocaleTimeString('sv-SE', { 
-                    hour: '2-digit', 
-                    minute: '2-digit', 
-                    second: '2-digit', 
-                    hour12: false 
-                })}<br>
+                Aika: ${formatTime(new Date(props.timestamp))}<br>
                 Voimakkuus: ${Math.round(props.intensity)} kA<br>
                 Ikä: ${ageMinutes} minuuttia sitten
             `;

@@ -7,7 +7,7 @@ import {
     showAnimationFrame,
     hideAnimationFrames
 } from './layers.js';
-import { stopAutoRefresh } from './main.js';
+import { stopAutoRefresh } from './refresh.js';
 
 export async function startAnimation() {
     if (state.isAnimating) return;

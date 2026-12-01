@@ -3,7 +3,6 @@ import { state } from './state.js';
 import { initializeMap } from './map.js';
 import {
     setMap as setLayersMap,
-    updateLightning,
     updateTemperatureLayer,
     updateWindLayer,
     updateCloudLayer,
@@ -13,16 +12,9 @@ import {
     setRadarOpacity,
     watchMapForAnimationFrames
 } from './layers.js';
-import {
-    startAnimation,
-    stopAnimation,
-    updateHistorySlider
-} from './animations.js';
-import {
-    updateCountdownDisplay,
-    updateTimeDisplay
-} from './ui-updates.js';
-import { fetchLightningData, fetchAvailableRadarTimes } from './data-fetchers.js';
+import { startAnimation, stopAnimation } from './animations.js';
+import { updateCountdownDisplay, updateTimeDisplay } from './ui-updates.js';
+import { fetchAvailableRadarTimes } from './data-fetchers.js';
 import { debounce } from './utils.js';
 import {
     setMap as setMeasurementMap,
@@ -32,143 +24,51 @@ import {
     setMap as setForecastMap,
     initializeForecast
 } from './forecast.js';
+import {
+    refreshAll,
+    refreshLightning,
+    startAutoRefresh,
+    stopAutoRefresh
+} from './refresh.js';
 
-// Check that required libraries are loaded (Leaflet itself is an ES module import now)
-if (typeof proj4 === 'undefined') {
-    console.error('Proj4 library failed to load');
-    document.body.innerHTML = '<div style="padding: 20px; color: red;">Error: Failed to load required libraries. Please refresh the page.</div>';
-} else {
-    initialize();
-}
-
-let isRefreshing = false;
-
-const isLightningOn = () => document.getElementById('lightning-toggle').checked;
-
-// Lightning data is only fetched while the layer is visible
-async function refreshLightning() {
-    if (isLightningOn()) await fetchLightningData();
-    updateLightning();
-}
-
-async function refreshAll() {
-    if (state.isAnimating || isRefreshing) return;
-    isRefreshing = true;
-
-    try {
-        // Radar first: it must not wait for (or be broken by) the station data layers
-        try {
-            updateRadarLayer();
-        } catch (error) {
-            console.error('Radar update failed:', error);
-        }
-
-        const results = await Promise.allSettled([
-            isLightningOn() && fetchLightningData(),
-            updateTemperatureLayer(),
-            updateWindLayer(),
-            updateCloudLayer(),
-            updateHumidityLayer(),
-            updatePressureLayer()
-        ]);
-        results.forEach(r => {
-            if (r.status === 'rejected') console.error('Layer update failed:', r.reason);
-        });
-
-        updateLightning();
-        state.nextRefreshTimestamp = Date.now() + CONFIG.REFRESH_INTERVAL_MS;
-
-        const statusEl = document.getElementById('status');
-        if (statusEl.textContent.includes('Ladataan')) {
-            statusEl.textContent = 'Valmis';
-            statusEl.className = 'status success';
-        }
-    } catch (error) {
-        console.error('Error in refreshAll:', error);
-    } finally {
-        isRefreshing = false;
-    }
-}
-
-function startAutoRefresh() {
-    if (state.refreshInterval) return;
-
-    state.refreshInterval = setInterval(refreshAll, CONFIG.REFRESH_INTERVAL_MS);
-    state.nextRefreshTimestamp = Date.now() + CONFIG.REFRESH_INTERVAL_MS;
-}
-
-export function stopAutoRefresh() {
-    if (state.refreshInterval) {
-        clearInterval(state.refreshInterval);
-        state.refreshInterval = null;
-        state.nextRefreshTimestamp = null;
-    }
-}
+// Data layers that can be toggled; only one is shown at a time
+const TOGGLES = [
+    { id: 'lightning-toggle', key: 'showLightning', update: refreshLightning },
+    { id: 'temperature-toggle', key: 'showTemperature', update: updateTemperatureLayer },
+    { id: 'wind-toggle', key: 'showWind', update: updateWindLayer },
+    { id: 'clouds-toggle', key: 'showClouds', update: updateCloudLayer },
+    { id: 'humidity-toggle', key: 'showHumidity', update: updateHumidityLayer },
+    { id: 'pressure-toggle', key: 'showPressure', update: updatePressureLayer }
+];
 
 function loadSettings() {
     const savedOpacity = parseFloat(localStorage.getItem('radarOpacity'));
-    const settings = {
-        showLightning: localStorage.getItem('showLightning') === 'true',
-        showTemperature: localStorage.getItem('showTemperature') === 'true',
-        showWind: localStorage.getItem('showWind') === 'true',
-        showClouds: localStorage.getItem('showClouds') === 'true',
-        showHumidity: localStorage.getItem('showHumidity') === 'true',
-        showPressure: localStorage.getItem('showPressure') === 'true',
-        radarOpacity: Number.isFinite(savedOpacity) ? savedOpacity : 0.7 // 0 is a valid value
-    };
+    const radarOpacity = Number.isFinite(savedOpacity) ? savedOpacity : 0.7; // 0 is a valid value
 
-    document.getElementById('lightning-toggle').checked = settings.showLightning;
-    document.getElementById('temperature-toggle').checked = settings.showTemperature;
-    document.getElementById('wind-toggle').checked = settings.showWind;
-    document.getElementById('clouds-toggle').checked = settings.showClouds;
-    document.getElementById('humidity-toggle').checked = settings.showHumidity;
-    document.getElementById('pressure-toggle').checked = settings.showPressure;
-    document.getElementById('opacity-slider').value = settings.radarOpacity;
-    document.getElementById('opacity-value').textContent = Math.round(settings.radarOpacity * 100) + '%';
-
-    setRadarOpacity(settings.radarOpacity);
+    TOGGLES.forEach(({ id, key }) => {
+        document.getElementById(id).checked = localStorage.getItem(key) === 'true';
+    });
 
     // Ensure only one layer is active
-    const activeToggles = [
-        'lightning-toggle',
-        'temperature-toggle',
-        'wind-toggle',
-        'clouds-toggle',
-        'humidity-toggle',
-        'pressure-toggle'
-    ].filter(id => document.getElementById(id).checked);
-
-    if (activeToggles.length > 1) {
-        activeToggles.slice(1).forEach(id => {
+    TOGGLES
+        .filter(({ id }) => document.getElementById(id).checked)
+        .slice(1)
+        .forEach(({ id, key }) => {
             document.getElementById(id).checked = false;
-            const storageKey = id.replace('-toggle', '')
-                .replace('lightning', 'showLightning')
-                .replace('temperature', 'showTemperature')
-                .replace('wind', 'showWind')
-                .replace('clouds', 'showClouds')
-                .replace('humidity', 'showHumidity')
-                .replace('pressure', 'showPressure');
-            localStorage.setItem(storageKey, 'false');
+            localStorage.setItem(key, 'false');
         });
-    }
+
+    document.getElementById('opacity-slider').value = radarOpacity;
+    document.getElementById('opacity-value').textContent = Math.round(radarOpacity * 100) + '%';
+    setRadarOpacity(radarOpacity);
 }
 
 function setupEventListeners() {
     // Redrawing the WMS layer on every slider tick is wasteful; wait for the drag to settle
     const debouncedRadarUpdate = debounce(updateRadarLayer, 300);
 
-    // Toggle configurations
-    const toggleConfigs = [
-        { id: 'lightning-toggle', key: 'showLightning', update: refreshLightning },
-        { id: 'temperature-toggle', key: 'showTemperature', update: updateTemperatureLayer },
-        { id: 'wind-toggle', key: 'showWind', update: updateWindLayer },
-        { id: 'clouds-toggle', key: 'showClouds', update: updateCloudLayer },
-        { id: 'humidity-toggle', key: 'showHumidity', update: updateHumidityLayer },
-        { id: 'pressure-toggle', key: 'showPressure', update: updatePressureLayer }
-    ];
-
     function setExclusive(activeId) {
-        toggleConfigs.forEach(config => {
+        TOGGLES.forEach(config => {
             const element = document.getElementById(config.id);
             if (config.id === activeId) {
                 element.checked = true;
@@ -181,7 +81,7 @@ function setupEventListeners() {
         });
     }
 
-    toggleConfigs.forEach(config => {
+    TOGGLES.forEach(config => {
         document.getElementById(config.id).addEventListener('change', (e) => {
             if (e.target.checked) {
                 setExclusive(config.id);
@@ -332,4 +232,12 @@ async function initialize() {
     setupVisibilityHandling();
 
     console.log('Initialization complete');
+}
+
+// Check that required libraries are loaded (Leaflet itself is an ES module import now)
+if (typeof proj4 === 'undefined') {
+    console.error('Proj4 library failed to load');
+    document.body.innerHTML = '<div style="padding: 20px; color: red;">Error: Failed to load required libraries. Please refresh the page.</div>';
+} else {
+    initialize();
 }

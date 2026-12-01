@@ -1,5 +1,6 @@
 import { Marker, DivIcon, Polyline, LatLng } from 'leaflet';
 import { EPSG3067 } from './crs.js';
+import { registerTool, activateTool, deactivateTool } from './tools.js';
 
 let measurementState = {
     isActive: false,
@@ -119,10 +120,6 @@ function handleMapClick(e) {
     addMeasurementPoint(e.latlng);
 }
 
-export function isMeasurementActive() {
-    return measurementState.isActive;
-}
-
 export function clearMeasurement() {
     // Remove all markers
     measurementState.markers.forEach(marker => {
@@ -184,6 +181,7 @@ export function toggleMeasurement() {
     
     if (measurementState.isActive) {
         console.log('Activating measurement mode');
+        activateTool('measure'); // switches other map tools off
         button.classList.add('active');
         info.classList.remove('hidden');
         map.getContainer().style.cursor = 'crosshair';
@@ -200,6 +198,7 @@ export function toggleMeasurement() {
         
     } else {
         console.log('Deactivating measurement mode');
+        deactivateTool('measure');
         button.classList.remove('active');
         info.classList.add('hidden');
         map.getContainer().style.cursor = '';
@@ -224,17 +223,12 @@ export function initializeMeasurement() {
         return;
     }
     
-    // Use both click and touchend for better mobile support
-    measureBtn.addEventListener('click', function(e) {
-        console.log('Measure button clicked');
-        e.preventDefault();
-        e.stopPropagation();
-        toggleMeasurement();
+    registerTool('measure', () => {
+        if (measurementState.isActive) toggleMeasurement();
     });
     
-    // Also add touch support for mobile
-    measureBtn.addEventListener('touchend', function(e) {
-        console.log('Measure button touched');
+    // click also fires for touch input, so no separate touchend handler is needed
+    measureBtn.addEventListener('click', function(e) {
         e.preventDefault();
         e.stopPropagation();
         toggleMeasurement();
@@ -242,14 +236,6 @@ export function initializeMeasurement() {
     
     if (clearBtn) {
         clearBtn.addEventListener('click', function(e) {
-            console.log('Clear button clicked');
-            e.preventDefault();
-            e.stopPropagation();
-            clearMeasurement();
-        });
-        
-        clearBtn.addEventListener('touchend', function(e) {
-            console.log('Clear button touched');
             e.preventDefault();
             e.stopPropagation();
             clearMeasurement();

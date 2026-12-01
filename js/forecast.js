@@ -2,7 +2,7 @@ import { Popup } from 'leaflet';
 import { fetchPointForecast } from './data-fetchers.js';
 import { getCloudIcon, getWindArrowColor, escapeHtml } from './utils.js';
 import { CONFIG } from './config.js';
-import { isMeasurementActive, toggleMeasurement } from './measurement.js';
+import { registerTool, activateTool, deactivateTool } from './tools.js';
 
 let map = null;
 let active = false;
@@ -185,7 +185,7 @@ function buildContent(latlng, series, place) {
 }
 
 async function handleMapClick(e) {
-    if (!active || isMeasurementActive()) return;
+    if (!active) return;
 
     const token = ++requestToken;
     popup = new Popup({ className: 'dark-popup', maxWidth: 320, minWidth: 280 })
@@ -216,10 +216,11 @@ function setActive(on) {
     info.classList.toggle('hidden', !active);
 
     if (active) {
-        if (isMeasurementActive()) toggleMeasurement();
+        activateTool('forecast'); // switches other map tools off
         map.getContainer().style.cursor = 'crosshair';
         map.on('click', handleMapClick);
     } else {
+        deactivateTool('forecast');
         map.getContainer().style.cursor = '';
         map.off('click', handleMapClick);
         requestToken++;
@@ -236,14 +237,8 @@ export function initializeForecast() {
 
     button.addEventListener('click', () => setActive(!active));
 
-    // Starting a measurement switches the forecast tool off
-    const measureBtn = document.getElementById('measure-btn');
-    if (measureBtn) {
-        const off = () => { if (active && !isMeasurementActive()) setActive(false); };
-        // measurement.js toggles on its own click/touchend handler; check right after it runs
-        measureBtn.addEventListener('click', () => setTimeout(off, 0));
-        measureBtn.addEventListener('touchend', () => setTimeout(off, 0));
-    }
+    // Activating another tool (e.g. measure) switches this one off
+    registerTool('forecast', () => setActive(false));
 
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape' && active) setActive(false);
