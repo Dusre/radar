@@ -13,7 +13,7 @@ export function setMap(mapInstance) {
     map = mapInstance;
 }
 
-const hhmm = d => d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Helsinki' });
+const hhmm = d => d.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TIME_ZONE });
 
 function buildChart(precip) {
     const w = 280, h = 64, labelH = 14;

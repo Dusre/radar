@@ -54,10 +54,11 @@ const ageMinutes = time => Math.round((Date.now() - new Date(time).getTime()) / 
  *   toggleId    - checkbox that shows/hides the layer
  *   layerKey    - the LayerGroup in `layers`
  *   loadingText - status message while fetching
+ *   errorName   - what to call the layer in the error message ("Virhe: <errorName> ei latautunut")
  *   fetchData   - async () => [{ lat, lng, time, stationName, ... }]
  *   build       - item => ({ icon: DivIcon, popup: html }), or null to skip the item
  */
-function createStationLayer({ toggleId, layerKey, loadingText, fetchData, build }) {
+function createStationLayer({ toggleId, layerKey, loadingText, errorName, fetchData, build }) {
     return async function update() {
         const group = layers[layerKey];
         const toggle = document.getElementById(toggleId);
@@ -75,7 +76,15 @@ function createStationLayer({ toggleId, layerKey, loadingText, fetchData, build 
         status.textContent = loadingText;
         status.className = 'status loading';
 
-        const data = await fetchData();
+        let data;
+        try {
+            data = await fetchData();
+        } catch (error) {
+            // Keep whatever is already on the map; just tell the user the refresh failed
+            status.textContent = `Virhe: ${errorName} ei latautunut`;
+            status.className = 'status error';
+            return;
+        }
         group.clearLayers();
 
         data.forEach(item => {
@@ -98,6 +107,7 @@ export const updateTemperatureLayer = createStationLayer({
     toggleId: 'temperature-toggle',
     layerKey: 'temperature',
     loadingText: 'Ladataan lämpötiloja...',
+    errorName: 'lämpötilat',
     fetchData: () => fetchWeatherParameter('temperature'),
     build: station => {
         if (station.value < -50 || station.value > 50) return null;
@@ -128,6 +138,7 @@ export const updateWindLayer = createStationLayer({
     toggleId: 'wind-toggle',
     layerKey: 'wind',
     loadingText: 'Ladataan tuulta...',
+    errorName: 'tuuli',
     fetchData: fetchWindData,
     build: obs => {
         const speed = Math.max(0, Math.min(60, obs.speed));
@@ -181,6 +192,7 @@ export const updateCloudLayer = createStationLayer({
     toggleId: 'clouds-toggle',
     layerKey: 'clouds',
     loadingText: 'Ladataan pilvisyyttä...',
+    errorName: 'pilvisyys',
     fetchData: () => fetchWeatherParameter('n_man'),
     build: station => {
         const coverage = Math.round(station.value);
@@ -218,6 +230,7 @@ export const updateHumidityLayer = createStationLayer({
     toggleId: 'humidity-toggle',
     layerKey: 'humidity',
     loadingText: 'Ladataan kosteutta...',
+    errorName: 'kosteus',
     fetchData: () => fetchWeatherParameter('humidity'),
     build: obs => ({
         icon: new DivIcon({
@@ -242,6 +255,7 @@ export const updatePressureLayer = createStationLayer({
     toggleId: 'pressure-toggle',
     layerKey: 'pressure',
     loadingText: 'Ladataan painetta...',
+    errorName: 'paine',
     fetchData: () => fetchWeatherParameter('pressure'),
     build: obs => ({
         icon: new DivIcon({

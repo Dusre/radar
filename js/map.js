@@ -2,7 +2,7 @@ import { Map as LeafletMap, TileLayer, WMSTileLayer, Canvas, GeoJSON, CircleMark
 import { layers } from './state.js';
 import { EPSG3067 } from './crs.js';
 import { CONFIG } from './config.js';
-import { formatTime } from './utils.js';
+import { formatTime, debounce } from './utils.js';
 
 // Get saved map position or use defaults
 function getSavedMapPosition() {
@@ -66,8 +66,9 @@ export function initializeMap() {
         renderer: new Canvas()
     });
     
-    // Save map position on move
-    map.on('moveend', () => saveMapPosition(map));
+    // Save map position when moving stops (debounced), and once more when the page is left
+    map.on('moveend', debounce(() => saveMapPosition(map), 500));
+    window.addEventListener('pagehide', () => saveMapPosition(map));
     
     // Add base layers
     layers.localMap = new TileLayer('local_tiles/{z}/{y}/{x}.png', {

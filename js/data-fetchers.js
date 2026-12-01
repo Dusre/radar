@@ -107,7 +107,7 @@ export async function fetchWeatherParameter(paramName) {
         return parseWeatherXML(xmlDoc);
     } catch (error) {
         console.error(`Error fetching ${paramName}:`, error);
-        return [];
+        throw error; // callers decide how to report it (see createStationLayer in layers.js)
     }
 }
 

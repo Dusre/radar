@@ -1,3 +1,5 @@
+import { CONFIG } from './config.js';
+
 export function debounce(func, wait) {
     let timeout;
     return function executedFunction(...args) {
@@ -20,7 +22,8 @@ export function formatTime(date) {
         hour: '2-digit', 
         minute: '2-digit', 
         second: '2-digit', 
-        hour12: false 
+        hour12: false,
+        timeZone: CONFIG.TIME_ZONE 
     });
 }
 

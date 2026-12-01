@@ -1,4 +1,5 @@
 import { state } from './state.js';
+import { CONFIG } from './config.js';
 import { getRadarTimeForStep } from './layers.js';
 
 export function updateCountdownDisplay() {
@@ -24,6 +25,6 @@ export function updateTimeDisplay() {
     const timeDisplay = document.getElementById('time-display');
     const time = getRadarTimeForStep(state.currentHistoryStep);
     timeDisplay.textContent = time
-        ? time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit' })
+        ? time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TIME_ZONE })
         : 'Nyt (Live)';
 }
