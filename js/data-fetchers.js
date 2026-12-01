@@ -218,7 +218,8 @@ function parseIsoDuration(str) {
     return ms > 0 ? ms : null;
 }
 
-// WMS 1.1.1 puts time values in <Extent name="time">, 1.3.0 in <Dimension name="time">.
+// WMS 1.3.0 puts time values in <Dimension name="time"> (1.1.x used <Extent name="time">;
+// both are still accepted here).
 // Values may be inherited from a parent <Layer>, so walk up the tree.
 function findTimeValue(layerEl) {
     for (let el = layerEl; el; el = el.parentElement) {
@@ -245,7 +246,7 @@ function buildRadarTimes(endTime, stepMs, startTime = null) {
 
 export async function fetchAvailableRadarTimes() {
     try {
-        const capabilitiesUrl = 'https://openwms.fmi.fi/geoserver/Radar/wms?service=WMS&version=1.1.1&request=GetCapabilities';
+        const capabilitiesUrl = `https://openwms.fmi.fi/geoserver/Radar/wms?service=WMS&version=${CONFIG.WMS_VERSION}&request=GetCapabilities`;
         const response = await fetchWithTimeout(capabilitiesUrl);
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const text = await response.text();
@@ -255,7 +256,10 @@ export async function fetchAvailableRadarTimes() {
 
         const layerEl = Array.from(xmlDoc.querySelectorAll('Layer')).find(l => {
             const nameEl = Array.from(l.children).find(c => c.localName === 'Name');
-            return nameEl && nameEl.textContent.trim() === RADAR_LAYER_NAME;
+            if (!nameEl) return false;
+            // GeoServer virtual services (/Radar/wms) may list layers without the workspace prefix
+            const name = nameEl.textContent.trim();
+            return name === RADAR_LAYER_NAME || name === RADAR_LAYER_NAME.split(':').pop();
         });
 
         const timeValue = layerEl ? findTimeValue(layerEl) : null;

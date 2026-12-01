@@ -1,4 +1,6 @@
 export const CONFIG = {
+    // FMI view service (WMS) version; used for GetCapabilities and for the Leaflet radar layer.
+    WMS_VERSION: '1.3.0',
     MAX_STRIKE_AGE_MINUTES: 15,
     REFRESH_INTERVAL_MS: 5 * 60 * 1000,
     HISTORY_STEP_MINUTES: 5,

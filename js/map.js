@@ -1,6 +1,7 @@
 import { Map as LeafletMap, TileLayer, WMSTileLayer, Canvas, GeoJSON, CircleMarker } from 'leaflet';
 import { layers } from './state.js';
 import { EPSG3067 } from './crs.js';
+import { CONFIG } from './config.js';
 
 // Get saved map position or use defaults
 function getSavedMapPosition() {
@@ -39,6 +40,7 @@ function saveMapPosition(map) {
 // Radar layers are double-buffered (see updateRadarLayer in layers.js), so more than one is created
 export function createRadarLayer(opacity = 0.7) {
     return new WMSTileLayer('https://openwms.fmi.fi/geoserver/Radar/wms', {
+        version: CONFIG.WMS_VERSION, // 1.3.0: Leaflet sends crs= (not srs=); EPSG:3067 needs no bbox axis swap
         layers: 'Radar:suomi_dbz_eureffin',
         format: 'image/png',
         transparent: true,
