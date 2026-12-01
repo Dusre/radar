@@ -1,5 +1,6 @@
 import { CONFIG } from './config.js';
 import { state } from './state.js';
+import { updateTimeDisplay } from './ui-updates.js';
 import { fetchLightningData, fetchAvailableRadarTimes } from './data-fetchers.js';
 import {
     updateLightning,
@@ -33,6 +34,7 @@ export async function refreshAll() {
         try {
             await fetchAvailableRadarTimes(); // so the live view requests the newest frame; never throws
             updateRadarLayer();
+            updateTimeDisplay(); // live label shows the newest radar frame time
         } catch (error) {
             console.error('Radar update failed:', error);
         }

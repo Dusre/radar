@@ -23,7 +23,10 @@ export function updateCountdownDisplay() {
 
 export function updateTimeDisplay() {
     const timeDisplay = document.getElementById('time-display');
-    const time = getRadarTimeForStep(state.currentHistoryStep);
+    // Step 0 is the live view: show the newest radar frame time reported by the server
+    // (getRadarTimeForStep(0) is null by design, so the live view requests the latest frame)
+    const time = getRadarTimeForStep(state.currentHistoryStep)
+        || (state.radarTimesFromServer ? state.availableRadarTimes[0] : null);
     timeDisplay.textContent = time
         ? time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TIME_ZONE })
         : 'Nyt (Live)';
