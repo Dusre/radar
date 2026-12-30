@@ -30,4 +30,12 @@ export function updateTimeDisplay() {
     timeDisplay.textContent = time
         ? time.toLocaleTimeString('sv-SE', { hour: '2-digit', minute: '2-digit', timeZone: CONFIG.TIME_ZONE })
         : 'Nyt (Live)';
+
+    // Same time on the map, so it is visible while the panel is closed
+    const badge = document.getElementById('map-time');
+    badge.textContent = `Tutka ${timeDisplay.textContent}`;
+
+    const past = state.currentHistoryStep > 0;
+    badge.classList.toggle('past', past);
+    timeDisplay.classList.toggle('past', past);
 }

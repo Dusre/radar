@@ -372,9 +372,24 @@ input[type="range"]::-moz-range-thumb {
    Status + footer
    -------------------------------------------------------------------------- */
 
-/* Status bar is hidden; JS still updates the element, so it stays in the DOM */
+/* Status is shown only while loading or after an error */
 #status {
     display: none;
+}
+
+#status.loading,
+#status.error {
+    display: block;
+    margin-top: 10px;
+    padding: 6px 8px;
+    background: var(--panel-2);
+    border-left: 3px solid var(--fmi-blue-light);
+    border-radius: var(--radius);
+    font-size: 12px;
+}
+
+#status.error {
+    border-left-color: var(--err);
 }
 
 .footer {
@@ -683,5 +698,82 @@ summary:focus-visible {
 @media (pointer: coarse) {
     .button-small {
         min-height: 36px;
+    }
+}
+
+/* --------------------------------------------------------------------------
+   Time: map badge, slider scale, past-time highlight
+   -------------------------------------------------------------------------- */
+
+.map-time {
+    position: absolute;
+    left: 10px;
+    bottom: 24px;
+    z-index: 999;
+    padding: 6px 12px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--fmi-blue-light);
+    border-radius: var(--radius);
+    font-size: 18px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    pointer-events: none;
+}
+
+.map-time:empty {
+    display: none;
+}
+
+/* Amber means: you are not looking at the latest image */
+.map-time.past {
+    border-color: #e0a030;
+}
+
+.time-display.past {
+    color: #f0b449;
+}
+
+.slider-scale {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+}
+
+/* --------------------------------------------------------------------------
+   Phones: the open panel is a bottom sheet, so the map stays visible above it
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 600px) {
+    .controls:not(.hidden) {
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        max-width: none;
+        max-height: 60vh;
+        max-height: 60dvh;
+        border-width: 3px 0 0;
+        border-radius: 10px 10px 0 0;
+    }
+}
+
+/* Touch: taller slider hit area and a larger thumb */
+@media (pointer: coarse) {
+    input[type="range"] {
+        height: 32px;
+        margin: 0;
+        background: linear-gradient(var(--border), var(--border)) center / 100% 4px no-repeat;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+        width: 26px;
+        height: 26px;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+        width: 24px;
+        height: 24px;
     }
 }
