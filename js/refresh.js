@@ -41,7 +41,12 @@ export async function refreshLightning() {
 
 // force: redraw the radar even if the newest frame is unchanged (manual refresh)
 export async function refreshAll({ force = false } = {}) {
-    if (state.isAnimating || isRefreshing) return;
+    if (state.isAnimating) return;
+    if (isRefreshing) {
+        // A forced redraw must not be lost just because a refresh is already running
+        if (force) updateRadarLayer();
+        return;
+    }
     isRefreshing = true;
 
     try {

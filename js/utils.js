@@ -131,7 +131,10 @@ async function fetchOnce(url, timeout) {
     const controller = new AbortController();
     const id = setTimeout(() => controller.abort(), timeout);
     try {
-        return await fetch(url, { signal: controller.signal });
+        const res = await fetch(url, { signal: controller.signal });
+        // Read the body here so the timeout also covers a stalled download
+        const text = await res.text();
+        return { status: res.status, headers: res.headers, text };
     } finally {
         clearTimeout(id);
     }
@@ -165,10 +168,7 @@ export async function fetchWithTimeout(url, timeout = 10000, ttl = 45000) {
     let entry = responseCache.get(url);
 
     if (!entry || now - entry.time >= ttl) {
-        const promise = fetchWithRetry(url, timeout, 2).then(async res => ({
-            status: res.status,
-            text: await res.text()
-        }));
+        const promise = fetchWithRetry(url, timeout, 2);
         entry = { time: now, promise };
         responseCache.set(url, entry);
         promise.then(r => { if (r.status >= 400) responseCache.delete(url); },

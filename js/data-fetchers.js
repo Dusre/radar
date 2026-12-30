@@ -45,7 +45,7 @@ export async function fetchLightningData() {
         console.error('Error fetching lightning data:', error);
         statusEl.textContent = `Virhe: ${error.message}`;
         statusEl.className = 'status error';
-        state.lightningData = { type: 'FeatureCollection', features: [] };
+        // Keep the previous strikes; updateLightning() drops them as they age
     }
 }
 
