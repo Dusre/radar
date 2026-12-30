@@ -26,7 +26,10 @@ export async function startAnimation() {
 
     const ready = await buildAnimationFrames(
         () => !state.isAnimating,
-        (done, total) => { status.textContent = `Esiladataan animaatiota... ${done}/${total}`; }
+        (done, total) => {
+            // A cancelled preload still reports the frame it was loading
+            if (state.isAnimating) status.textContent = `Esiladataan animaatiota... ${done}/${total}`;
+        }
     );
     if (!ready || !state.isAnimating) return; // stopped during preload
 
@@ -55,6 +58,10 @@ export function stopAnimation() {
     button.innerHTML = '<span class="button-icon">▶</span><span>Animaatio</span>';
     button.classList.remove('button-danger');
     button.classList.add('button-primary');
+
+    const status = document.getElementById('status');
+    status.textContent = 'Valmis';
+    status.className = 'status success';
 
     if (state.animationInterval) {
         clearInterval(state.animationInterval);

@@ -14,7 +14,6 @@ import {
 } from './layers.js';
 import { startAnimation, stopAnimation } from './animations.js';
 import { updateCountdownDisplay, updateTimeDisplay } from './ui-updates.js';
-import { fetchAvailableRadarTimes } from './data-fetchers.js';
 import { debounce } from './utils.js';
 import {
     setMap as setMeasurementMap,
@@ -63,6 +62,13 @@ function loadSettings() {
     setRadarOpacity(radarOpacity);
 }
 
+// Stop the animation and return to the refreshing live view
+function endAnimation() {
+    stopAnimation();
+    startAutoRefresh();
+    setTimeout(refreshAll, 100);
+}
+
 function setupEventListeners() {
     // Redrawing the WMS layer on every slider tick is wasteful; wait for the drag to settle
     const debouncedRadarUpdate = debounce(updateRadarLayer, 300);
@@ -105,14 +111,19 @@ function setupEventListeners() {
 
     // History slider
     document.getElementById('history-slider').addEventListener('input', (e) => {
-        if (state.isAnimating) stopAnimation();
-
+        // Read first: stopAnimation() moves the slider back to live
         const sliderValue = parseInt(e.target.value);
+
+        if (state.isAnimating) {
+            stopAnimation();
+            e.target.value = sliderValue;
+        }
         const newStep = CONFIG.MAX_HISTORY_STEPS - sliderValue;
         state.currentHistoryStep = newStep;
 
         if (state.currentHistoryStep === 0) {
             startAutoRefresh();
+            refreshAll(); // radar times may be old after viewing history
         } else {
             stopAutoRefresh();
         }
@@ -125,9 +136,7 @@ function setupEventListeners() {
     document.getElementById('animation-button').addEventListener('click', (e) => {
         e.preventDefault();
         if (state.isAnimating) {
-            stopAnimation();
-            startAutoRefresh();
-            setTimeout(refreshAll, 100);
+            endAnimation();
         } else {
             startAnimation();
         }
@@ -200,6 +209,11 @@ async function initialize() {
     // Initialize map
     const map = initializeMap();
     setLayersMap(map);
+    // Hidden frames would all reload on pan/zoom (FMI quota), so stop the animation.
+    // Must be registered before watchMapForAnimationFrames(), which then drops the frames.
+    map.on('movestart', () => {
+        if (state.isAnimating) endAnimation();
+    });
     watchMapForAnimationFrames();
     setMeasurementMap(map);
     setForecastMap(map);
@@ -226,7 +240,6 @@ async function initialize() {
 
     // Setup periodic updates
     setInterval(updateCountdownDisplay, 1000);
-    setInterval(() => { if (!document.hidden) fetchAvailableRadarTimes(); }, 10 * 60 * 1000);
 
     setupVisibilityHandling();
 

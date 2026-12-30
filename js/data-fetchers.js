@@ -291,6 +291,8 @@ export async function fetchAvailableRadarTimes() {
             }
 
             if (times && times.length) {
+                // Animation frames and their labels must keep using the same times
+                if (state.isAnimating) return;
                 state.availableRadarTimes = times;
                 state.radarTimesFromServer = true;
                 return;
@@ -305,6 +307,7 @@ export async function fetchAvailableRadarTimes() {
 }
 
 function generateFallbackRadarTimes() {
+    if (state.isAnimating) return;
     const stepMs = CONFIG.HISTORY_STEP_MINUTES * 60 * 1000;
     const now = new Date();
     const roundedNow = new Date(Math.floor(now.getTime() / stepMs) * stepMs);
